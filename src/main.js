@@ -10,8 +10,11 @@ import { buildBouquet, KEY_LIGHT } from './bouquet.js';
 const params = new URLSearchParams(location.search);
 const isMobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
 // densidad de partículas: ~300k en celular, ~1M en escritorio (se puede forzar con ?d=)
-const density = parseFloat(params.get('d') || (isMobile ? '0.7' : '1.1'));
+const density = parseFloat(params.get('d') || (isMobile ? '0.6' : '0.7'));
 const maxPR = 1.5;
+// niveles de calidad: [pixel ratio máximo, brillo activo]. Se baja solo si el dispositivo no llega.
+const QUALITY = [[1.5, true], [1.25, true], [1.0, true], [1.0, false], [0.8, false]];
+let qLevel = 0;
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, maxPR));
@@ -107,6 +110,8 @@ composer.addPass(new ShaderPass({
 composer.addPass(new OutputPass());
 
 function resize() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[qLevel][0]));
+  bloom.enabled = QUALITY[qLevel][1];
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   bloom.setSize(innerWidth / 2, innerHeight / 2);
@@ -123,10 +128,34 @@ resize();
 
 const clock = new THREE.Clock();
 let running = true;
-document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { clock.getDelta(); loop(); } });
+let rafId = 0;
+document.addEventListener('visibilitychange', () => {
+  running = !document.hidden;
+  cancelAnimationFrame(rafId);
+  if (running) { lastFrame = 0; perfSince = performance.now() + 1500; loop(); }
+});
 
-function loop() {
+// tope de 60 cuadros por segundo (en monitores de 120/144 Hz no tiene sentido dibujar más)
+const FRAME_MS = 1000 / 60;
+let lastFrame = 0;
+// calidad automática: medimos el tiempo entre cuadros y, si va lento, bajamos un nivel
+let perfAcc = 0, perfN = 0, perfSince = performance.now() + 2500; // esperamos 2,5 s a que se estabilice
+function adaptQuality(now, dt) {
+  if (now < perfSince || qLevel >= QUALITY.length - 1) return;
+  perfAcc += dt; perfN++;
+  if (perfN >= 90) {
+    const avg = perfAcc / perfN;
+    if (avg > 22) { qLevel++; resize(); perfSince = now + 1500; }
+    perfAcc = 0; perfN = 0;
+  }
+}
+
+function loop(now = performance.now()) {
   if (!running) return;
+  rafId = requestAnimationFrame(loop);
+  if (lastFrame && now - lastFrame < FRAME_MS - 1) return;
+  if (lastFrame) adaptQuality(now, now - lastFrame);
+  lastFrame = now;
   const t = clock.getElapsedTime();
   // giro lento y "respiración" suave mientras armamos la animación final
   const ang = Math.sin(t * 0.25) * 0.35;
@@ -140,8 +169,8 @@ function loop() {
   uniforms.uFill.value.copy(FILL_W).transformDirection(inv);
   uniforms.uRim.value.copy(RIM_W).transformDirection(inv);
   composer.render();
-  requestAnimationFrame(loop);
 }
 document.getElementById('loading')?.remove();
 window.__ready = true;
+window.__quality = () => qLevel;
 loop();
