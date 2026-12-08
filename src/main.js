@@ -10,8 +10,8 @@ import { buildBouquet, KEY_LIGHT } from './bouquet.js';
 const params = new URLSearchParams(location.search);
 const isMobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
 // densidad de partículas: ~300k en celular, ~1M en escritorio (se puede forzar con ?d=)
-const density = parseFloat(params.get('d') || (isMobile ? '0.7' : '1.6'));
-const maxPR = isMobile ? 1.5 : 2;
+const density = parseFloat(params.get('d') || (isMobile ? '0.7' : '1.1'));
+const maxPR = 1.5;
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, maxPR));
@@ -73,11 +73,14 @@ const material = new THREE.ShaderMaterial({
       vec3 sss = keyC * trans * max(-ndl, 0.0) * 0.55 * mix(0.25, 1.0, sh) * (vColor * 0.6 + 0.4);
       vec3 fill = vec3(0.65, 0.75, 1.0) * 0.16 * clamp(dot(N, uFill) * 0.5 + 0.5, 0.0, 1.0) * ao;
       vec3 amb = mix(vec3(0.02, 0.017, 0.018), vec3(0.15, 0.14, 0.14), N.y * 0.5 + 0.5) * ao;
-      float fres = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+      float fres = pow(clamp(1.0 - dot(N, V), 0.0, 1.0), 2.5);
       vec3 rim = vec3(1.0, 0.9, 0.95) * (fres * 0.35 + trans * max(dot(-V, uRim), 0.0) * 0.15) * max(dot(N, uRim) * 0.5 + 0.5, 0.0) * ao;
       vec3 H = normalize(uKey + V);
-      float spec = pow(max(dot(N, H), 0.0), mix(8.0, 60.0, gloss)) * mix(0.02, 0.22, gloss) * sh;
-      gl_FragColor = vec4(vColor * (key + fill + amb + rim) + sss + spec, 1.0);
+      float spec = pow(clamp(dot(N, H), 0.0, 1.0), mix(8.0, 60.0, gloss)) * mix(0.02, 0.22, gloss) * sh;
+      vec3 col = vColor * (key + fill + amb + rim) + sss + spec;
+      // nunca dejar pasar valores inválidos al brillo (se verían como parpadeos negros)
+      col = clamp(col, 0.0, 8.0); if (any(isnan(col))) col = vec3(0.0);
+      gl_FragColor = vec4(col, 1.0);
     }`,
 });
 const bouquet = new THREE.Points(geo, material);
@@ -93,7 +96,8 @@ scene.add(dust);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.2, 0.25, 0.92);
+// el brillo se calcula a media resolución: casi no se nota y cuesta mucho menos
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.2, 0.25, 0.92);
 composer.addPass(bloom);
 composer.addPass(new ShaderPass({
   uniforms: { tDiffuse: { value: null } },
@@ -105,6 +109,7 @@ composer.addPass(new OutputPass());
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
+  bloom.setSize(innerWidth / 2, innerHeight / 2);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   // distancia para que el ramo entre entero (alto ~5.8, ancho ~3.1), según la forma de la pantalla
