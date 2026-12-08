@@ -6,14 +6,9 @@
   <meta name="theme-color" content="#000000">
   <title>Para Su</title>
   <link rel="icon" href="data:,">
-  <style>
-    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-    canvas { display: block; touch-action: none; }
-    #loading {
-      position: fixed; inset: 0; display: grid; place-items: center;
-      color: rgba(255, 240, 245, 0.6); font: 300 15px/1.4 Georgia, serif; letter-spacing: 0.08em;
-    }
-  </style>
+  <link rel="preload" href="./assets/fonts/caveat-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./src/styles.css">
   <script type="importmap">
     {
       "imports": {
@@ -24,7 +19,12 @@
   </script>
 </head>
 <body>
-  <div id="loading">preparando algo lindo…</div>
+  <div id="intro">
+    <span class="loading">preparando algo lindo…</span>
+    <p class="kicker"></p>
+    <button id="start" type="button"></button>
+  </div>
+  <button id="replay" type="button">ver de nuevo</button>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

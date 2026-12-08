@@ -325,6 +325,7 @@ export function buildBouquet({ density = 1, seed = 7 } = {}) {
   paper(Math.PI * 1.58, Math.PI * 1.82, 0.05, 1.55, 0.38, 1.15, 2, PAPER);
   // papel inferior (envuelve los tallos)
   paper(0, Math.PI * 2, -1.3, 0.05, 0.5, 0.35, 9, PAPER, false);
+  paper(-Math.PI * 0.45, Math.PI * 0.45, -1.3, 0.05, 0.505, 0.355, 4, PAPER, false); // refuerzo del frente, que se ve de cerca
 
   // hojas alternadas a lo largo de cada tallo (filotaxis espiral)
   function stemLeaves(curve, count, t0, t1, scale) {
