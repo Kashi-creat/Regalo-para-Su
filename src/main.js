@@ -173,4 +173,24 @@ function loop(now = performance.now()) {
 document.getElementById('loading')?.remove();
 window.__ready = true;
 window.__quality = () => qLevel;
+
+// modo diagnóstico: agregar ?debug al link para ver qué placa usa el navegador y los fps
+if (params.has('debug')) {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:8px;top:8px;padding:8px 10px;background:rgba(0,0,0,.7);color:#fde;font:12px/1.5 monospace;border-radius:6px;z-index:9;max-width:90vw;white-space:pre-wrap';
+  document.body.appendChild(box);
+  let frames = 0, t0 = performance.now();
+  (function tick() {
+    frames++;
+    const now = performance.now();
+    if (now - t0 > 1000) {
+      box.textContent = `GPU: ${gpu}\nfps: ${Math.round(frames * 1000 / (now - t0))}\npartículas: ${b.count.toLocaleString('es')}\ncalidad: nivel ${qLevel} de ${QUALITY.length - 1}`;
+      frames = 0; t0 = now;
+    }
+    requestAnimationFrame(tick);
+  })();
+}
 loop();
