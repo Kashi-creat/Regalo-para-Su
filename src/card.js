@@ -16,12 +16,10 @@ export function createCard() {
       </div>
       <div class="card-page card-right">
         <div class="message" aria-live="polite"></div>
-        <svg class="heart" viewBox="0 0 40 36" aria-hidden="true">
-          <path d="M20 33 C 8 24, 2 17, 4 10 C 6 3, 15 2, 20 10 C 25 2, 34 3, 36 10 C 38 17, 32 24, 20 33 Z"/>
-        </svg>
+        <svg class="doodle" viewBox="0 0 40 36" aria-hidden="true"><g class="flower">${[0, 60, 120, 180, 240, 300].map((a) => `<path transform="rotate(${a} 20 18)" d="M20 17 C 17.2 12, 17.6 6.5, 20 2.5 C 22.4 6.5, 22.8 12, 20 17 Z"/>`).join('')}<circle cx="20" cy="18" r="1.6"/></g></svg>
         <div class="signature">${escapeHTML(CONFIG.firma)}</div>
       </div>
-      <div class="card-cover"><svg class="emboss" viewBox="0 0 40 36" aria-hidden="true"><path d="M20 33 C 8 24, 2 17, 4 10 C 6 3, 15 2, 20 10 C 25 2, 34 3, 36 10 C 38 17, 32 24, 20 33 Z"/></svg></div>
+      <div class="card-cover"><svg class="emboss" viewBox="0 0 40 36" aria-hidden="true"><g class="flower">${[0, 60, 120, 180, 240, 300].map((a) => `<path transform="rotate(${a} 20 18)" d="M20 17 C 17.2 12, 17.6 6.5, 20 2.5 C 22.4 6.5, 22.8 12, 20 17 Z"/>`).join('')}<circle cx="20" cy="18" r="1.6"/></g></svg></div>
     </div>`;
   document.body.appendChild(el);
 
@@ -50,9 +48,20 @@ export function createCard() {
     if (li < CONFIG.mensaje.length - 1) delay += LINE;
   });
   const heartAt = delay + 0.35, signAt = heartAt + 1.0;
-  el.querySelector('.heart').style.setProperty('--d', `${heartAt.toFixed(2)}s`);
+  el.querySelector('.doodle').style.setProperty('--d', `${heartAt.toFixed(2)}s`);
   el.querySelector('.signature').style.setProperty('--d', `${signAt.toFixed(2)}s`);
   const writeDuration = signAt + 1.4; // segundos que tarda en escribirse todo
+
+  // el tamaño de letra se ajusta para que el mensaje entre en la hoja, sea cual sea su largo
+  function fitText() {
+    let size = el.offsetWidth * 0.062;
+    msg.style.fontSize = `${size}px`;
+    const lines = [...msg.querySelectorAll('.line')];
+    const overflows = () => msg.scrollHeight > msg.clientHeight + 1 || lines.some((l) => l.scrollWidth > msg.clientWidth + 1);
+    while (size > 9 && overflows()) { size -= 0.5; msg.style.fontSize = `${size}px`; }
+  }
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(fitText);
+  addEventListener('resize', fitText);
 
   function setState({ x, y, scale, opacity, rotate = 0 }) {
     el.style.opacity = opacity.toFixed(3);

@@ -4,16 +4,23 @@ export const CONFIG = {
   intro: 'para Su',
   boton: 'Ver regalo',
 
-  // mensaje de la tarjeta: cada elemento es una línea (conviene 2 a 4 líneas cortas)
+  // mensaje de la tarjeta: cada elemento es una línea (el tamaño de letra se ajusta solo para que entre)
   mensaje: [
-    'Acá va el mensaje',
-    'para Su',
+    'Un detalle para',
+    'sacarte una sonrisa hoy.',
+    'Acordate de que',
+    'no estás sola',
+    'y de que siempre',
+    'voy a estar ahí',
+    'para apoyarte cuando',
+    'el día venga cruzado.',
+    'Te quiero mucho, amiga.',
   ],
   firma: 'Kashi',
 
   // ruta de la foto (por ejemplo 'assets/foto.jpg'); null mientras no esté
-  foto: null,
+  foto: 'assets/foto.jpg',
 
   // ruta de la canción (por ejemplo 'assets/musica.mp3'); null mientras no esté
-  musica: null,
+  musica: 'assets/musica.mp3',
 };
