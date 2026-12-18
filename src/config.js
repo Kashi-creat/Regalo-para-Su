@@ -18,6 +18,12 @@ export const CONFIG = {
   ],
   firma: 'Kashi',
 
+  // texto chiquito escrito a mano abajo de la foto (estilo polaroid); '' para dejarlo vacío
+  pieFoto: 'Navidad 2026',
+
+  // frase final que se escribe con chispas doradas mientras la cámara se aleja
+  final: 'Feliz Navidad, Su',
+
   // ruta de la foto (por ejemplo 'assets/foto.jpg'); null mientras no esté
   foto: 'assets/foto.jpg',
 

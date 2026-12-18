@@ -1,4 +1,4 @@
-// Regalo para Su: inicio → remolino que arma el ramo → acercamiento a un lirio →
+// Regalo para Su: inicio → remolino que arma el ramo → acercamiento a una flor de Pascua →
 // tarjeta que se abre y se escribe → la cámara se aleja y el ramo queda respirando.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildBouquet, KEY_LIGHT } from './bouquet.js';
-import { createCard } from './card.js';
+import { createCard, createFinale } from './card.js';
 import { CONFIG } from './config.js';
 
 const params = new URLSearchParams(location.search);
@@ -136,8 +136,85 @@ const dustGeo = new THREE.BufferGeometry();
 const dustN = 300, dustP = new Float32Array(dustN * 3);
 for (let i = 0; i < dustN; i++) { dustP[i * 3] = (Math.random() - 0.5) * 9; dustP[i * 3 + 1] = Math.random() * 7 - 2.5; dustP[i * 3 + 2] = (Math.random() - 0.5) * 7; }
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dustP, 3));
-const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xfff0f5, size: 0.022, transparent: true, opacity: 0.5 }));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffe6b8, size: 0.022, transparent: true, opacity: 0.45 }));
 scene.add(dust);
+
+// ---------- Nieve ----------
+// cada copo cae en bucle (posición calculada en el shader, sin costo en JS) y se mece un poquito
+const SNOW_N = isMobile ? 650 : 900;
+const snowGeo = new THREE.BufferGeometry();
+const snowP = new Float32Array(SNOW_N * 3), snowR = new Float32Array(SNOW_N);
+for (let i = 0; i < SNOW_N; i++) {
+  snowP[i * 3] = (Math.random() - 0.5) * 11; snowP[i * 3 + 1] = Math.random(); snowP[i * 3 + 2] = Math.random() * 9 - 5.5;
+  snowR[i] = Math.random();
+}
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowP, 3));
+snowGeo.setAttribute('rnd', new THREE.BufferAttribute(snowR, 1));
+snowGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 20);
+const sceneU = { uTime: uniforms.uTime, uPx: { value: 1 }, uFade: uniforms.uFade, uSnow: { value: 0 } };
+const snow = new THREE.Points(snowGeo, new THREE.ShaderMaterial({
+  uniforms: sceneU, transparent: true, depthWrite: false,
+  vertexShader: /* glsl */`
+    attribute float rnd; uniform float uTime, uPx; varying float vA;
+    void main(){
+      vec3 p = position;
+      float speed = 0.18 + rnd * 0.22;
+      p.y = 6.5 - mod(p.y * 9.5 + uTime * speed, 9.5);
+      p.x += sin(uTime * (0.3 + rnd * 0.4) + rnd * 30.0) * 0.25;
+      p.z += cos(uTime * (0.25 + rnd * 0.3) + rnd * 17.0) * 0.15;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      float near = smoothstep(0.6, 1.8, -mv.z);              // los que pasan pegados a la cámara se desvanecen
+      vA = near * (0.45 + 0.55 * fract(rnd * 7.7)) * smoothstep(6.5, 5.6, p.y) * smoothstep(-3.0, -2.2, p.y);
+      gl_PointSize = min(uPx * (0.0035 + rnd * 0.004) / -mv.z * 6.0, uPx * 0.012);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    uniform float uFade, uSnow; varying float vA;
+    void main(){
+      vec2 c = gl_PointCoord - 0.5; float d = length(c);
+      float a = smoothstep(0.5, 0.15, d) * vA * uSnow;
+      gl_FragColor = vec4(vec3(1.0, 0.98, 0.96) * 0.95, a);
+    }`,
+}));
+scene.add(snow);
+
+// ---------- Lucecitas cálidas de fondo (bokeh) ----------
+const BOKEH_N = 46;
+const bokGeo = new THREE.BufferGeometry();
+const bokP = new Float32Array(BOKEH_N * 3), bokC = new Float32Array(BOKEH_N * 3), bokR = new Float32Array(BOKEH_N);
+const WARM = [[1.0, 0.72, 0.35], [1.0, 0.82, 0.5], [1.0, 0.6, 0.3], [1.0, 0.9, 0.7], [0.95, 0.35, 0.3]];
+for (let i = 0; i < BOKEH_N; i++) {
+  const a = Math.random() * Math.PI * 2, r = 4.5 + Math.random() * 4;
+  bokP[i * 3] = Math.sin(a) * r * 1.2; bokP[i * 3 + 1] = Math.random() * 7 - 1.8; bokP[i * 3 + 2] = -Math.abs(Math.cos(a)) * r - 2.5;
+  const c = WARM[i % 5 === 4 && Math.random() < 0.5 ? 4 : Math.floor(Math.random() * 4)];
+  bokC.set(c, i * 3); bokR[i] = Math.random();
+}
+bokGeo.setAttribute('position', new THREE.BufferAttribute(bokP, 3));
+bokGeo.setAttribute('color', new THREE.BufferAttribute(bokC, 3));
+bokGeo.setAttribute('rnd', new THREE.BufferAttribute(bokR, 1));
+bokGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.5, -5), 20);
+const bokeh = new THREE.Points(bokGeo, new THREE.ShaderMaterial({
+  uniforms: sceneU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+  vertexShader: /* glsl */`
+    attribute float rnd; uniform float uTime, uPx; varying vec3 vC; varying float vA;
+    void main(){
+      vC = color;
+      vA = 0.55 + 0.45 * sin(uTime * (0.6 + rnd * 0.9) + rnd * 40.0);   // titilan despacito
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = uPx * (0.05 + rnd * 0.05) / -mv.z * 6.0;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    uniform float uFade, uSnow; varying vec3 vC; varying float vA;
+    void main(){
+      vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0;
+      if (d > 1.0) discard;
+      float disc = smoothstep(1.0, 0.82, d) * (0.55 + 0.45 * smoothstep(0.55, 0.95, d));   // borde un poco más marcado, como una foto
+      gl_FragColor = vec4(vC * disc * vA * 0.32 * uSnow, 1.0);
+    }`,
+}));
+bokeh.renderOrder = -1;
+scene.add(bokeh);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -152,6 +229,7 @@ composer.addPass(new OutputPass());
 
 // ---------- Tarjeta ----------
 const card = createCard();
+const finale = createFinale();
 const CARD_ANCHOR = new THREE.Vector3(0.2, -0.42, 0.62); // colgando debajo del moño
 const CARD_WORLD_W = 0.62;                                // ancho real de la tarjeta en el ramo
 
@@ -166,6 +244,7 @@ function resize() {
   // distancia para que el ramo entre entero (alto ~5.8, ancho ~3.1), según la forma de la pantalla
   const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   camDist = Math.max(2.95 / tanH, 1.6 / (tanH * camera.aspect)) * 1.03;
+  sceneU.uPx.value = renderer.getPixelRatio() * innerHeight;
   uniforms.uScale.value = renderer.getPixelRatio() * innerHeight * 0.0042 * Math.sqrt(1.6 / density) * (9.4 / camDist);
   buildTimeline();
 }
@@ -188,6 +267,7 @@ function buildTimeline() {
   T.write = 26.6;                        // empieza a escribirse
   T.release = Math.max(36.5, T.write + card.writeDuration + 3.2); // se suelta y vuelve al ramo
   T.end = T.release + 5.0;
+  T.finale = T.release + 3.2;              // frase final (CONFIG.final) mientras la cámara se aleja
   KEYS = [
     { t: 0.0, p: [0, 1.4, D * 1.4], l: [0, 1.2, 0] },
     { t: 6.0, p: [D * 0.32, 1.9, D * 1.12], l: [0, 1.3, 0] },
@@ -241,7 +321,7 @@ let flags = {};
 function start() {
   phase = 'show'; elapsed = 0; flags = {};
   bouquet.visible = true;
-  card.reset();
+  card.reset(); finale.reset();
   replayBtn.classList.remove('is-visible');
   intro.classList.add('is-gone');
   if (audio) {
@@ -282,12 +362,14 @@ function update(dt) {
   dust.rotation.y += dt * 0.02;
 
   if (phase === 'intro') {
+    sceneU.uSnow.value = 0.6;
     camera.position.set(0, 1.4, camDist * 1.4);
     camera.lookAt(0, 1.2, 0);
   } else {
     uniforms.uFade.value = easeInOut(clamp01(t / 1.6));
     uniforms.uAssemble.value = clamp01((t - 0.8) / 10.5);
     uniforms.uBreath.value = clamp01((t - 11) / 3);
+    sceneU.uSnow.value = 0.6 + 0.4 * easeInOut(clamp01((t - 2.0) / 4.0));
     const p = sampleKeys(t, 'p'), l = sampleKeys(t, 'l');
     // cuando termina el recorrido, un balanceo suave e infinito
     if (t > T.end) {
@@ -299,6 +381,7 @@ function update(dt) {
 
     if (t >= T.open && !flags.open) { flags.open = true; card.open(); }
     if (t >= T.write && !flags.write) { flags.write = true; card.write(); }
+    if (t >= T.finale && !flags.finale) { flags.finale = true; finale.play(); }
     if (t >= T.end + 2.0 && !flags.replay) { flags.replay = true; replayBtn.classList.add('is-visible'); }
   }
   camera.updateMatrixWorld();
@@ -349,7 +432,7 @@ window.__ready = true;
 window.__seek = (s) => {
   if (phase !== 'show') start();
   elapsed = s; uniforms.uTime.value = s;
-  flags = {}; card.reset();
+  flags = {}; card.reset(); finale.reset();
   if (s >= T.open) { flags.open = true; card.open(); }
   if (s >= T.write) { flags.write = true; card.write(); }
 };

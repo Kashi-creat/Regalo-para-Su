@@ -54,8 +54,8 @@ export function buildBouquet({ density = 1, seed = 7 } = {}) {
   const SPOT = [0.8, 0.36, 0.5], THROAT = [0.82, 0.88, 0.62];
   const STEM = [0.42, 0.54, 0.32], LEAF_D = [0.17, 0.33, 0.17], LEAF_L = [0.36, 0.52, 0.27];
   const ANTHER = [0.76, 0.42, 0.16], FILAMENT = [0.86, 0.9, 0.76];
-  const PAPER = [0.95, 0.94, 0.95], PAPER_L = [0.92, 0.9, 0.95];
-  const RIB = [0.86, 0.4, 0.5], RIB_D = [0.7, 0.26, 0.36];
+  const PAPER = [0.17, 0.38, 0.26], PAPER_L = [0.95, 0.91, 0.82];
+  const RIB = [0.95, 0.76, 0.38], RIB_D = [0.72, 0.5, 0.2];
 
   // ---------- Lirio ----------
   function lily(center, dir, scale, blushAmt, open = 1) {
@@ -129,6 +129,144 @@ export function buildBouquet({ density = 1, seed = 7 } = {}) {
         const a = randDir();
         const pt = tip.clone().addScaledVector(a, 0.018 * scale).addScaledVector(along, rnd(-1, 1) * (pistil ? 0.02 : 0.055) * scale);
         push(pt, pistil ? [0.62, 0.72, 0.45] : ANTHER, 0.75, a, 0.4);
+      }
+    }
+  }
+
+  // ---------- Flor de Pascua (poinsettia) ----------
+  // brácteas rojas ovadas y en punta, en dos coronas casi planas, con nervaduras marcadas;
+  // en el centro, el racimo de ciatios verde-amarillos.
+  const RED = [0.8, 0.05, 0.09], RED_D = [0.5, 0.02, 0.06], RED_L = [0.95, 0.2, 0.2];
+  const CYA = [0.5, 0.62, 0.18], GLAND = [1.15, 0.86, 0.22];
+  function poinsettia(center, dir, scale, open = 1) {
+    dir = dir.clone().normalize();
+    const [b1, b2] = basis(dir);
+    const rot = rnd(0, Math.PI * 2);
+    const rings = [
+      { n: 7, L: 1.0, W: 0.52, th0: 1.2 + 0.25 * open, th1: 1.62 + 0.2 * open, off: 0 },
+      { n: 6, L: 0.74, W: 0.5, th0: 0.95 + 0.3 * open, th1: 1.35 + 0.25 * open, off: 0.5 },
+      { n: 5, L: 0.48, W: 0.46, th0: 0.65 + 0.3 * open, th1: 1.0 + 0.3 * open, off: 0.2 },
+    ];
+    const a = 0.55, bb = 0.75, um = a / (a + bb), smax = Math.pow(um, a) * Math.pow(1 - um, bb);
+    const shape = (u) => Math.pow(u, a) * Math.pow(1 - u, bb) / smax;
+    for (const ring of rings) {
+      for (let i = 0; i < ring.n; i++) {
+        const phi = rot + ((i + ring.off) * Math.PI * 2) / ring.n + rnd(-0.12, 0.12);
+        const r = b1.clone().multiplyScalar(Math.cos(phi)).addScaledVector(b2, Math.sin(phi));
+        const side = V().crossVectors(dir, r).normalize();
+        const L = scale * ring.L * rnd(0.88, 1.08);
+        const Wd = L * ring.W * rnd(0.9, 1.1);
+        const th0 = ring.th0 * rnd(0.92, 1.06), th1 = ring.th1 * rnd(0.94, 1.06);
+        const twist = rnd(-0.3, 0.3);
+        const steps = 40, cl = [], nm = [];
+        let p = center.clone().addScaledVector(dir, scale * 0.02);
+        for (let k = 0; k <= steps; k++) {
+          const u = k / steps;
+          const th = th0 + (th1 - th0) * Math.pow(u, 1.5);
+          const t = dir.clone().multiplyScalar(Math.cos(th)).addScaledVector(r, Math.sin(th));
+          const n = dir.clone().multiplyScalar(-Math.sin(th)).addScaledVector(r, Math.cos(th));
+          cl.push(p.clone()); nm.push(n);
+          p.addScaledVector(t, L / steps);
+        }
+        const count = N(30000 * L * Wd * 2.2);
+        const tone = rnd(-0.05, 0.05);
+        let made = 0, guard = 0;
+        while (made < count && guard++ < count * 4) {
+          const u = R();
+          const sh = shape(u);
+          if (R() > sh * 0.98 + 0.02) continue;
+          made++;
+          const v = rnd(-1, 1);
+          const w = Wd * sh * 0.5;
+          const fk = u * (steps - 1e-6), k = Math.floor(fk), fr = fk - k;
+          const sd = side.clone().applyAxisAngle(nm[k], twist * u);
+          // nervaduras pinnadas: central + laterales que salen en diagonal hacia la punta
+          const mid = Math.exp(-(v * v) / 0.004);
+          const vp = u * 7.5 - Math.abs(v) * 1.6;
+          const lat = Math.pow(Math.abs(Math.cos(Math.PI * vp)), 22) * smooth(0.04, 0.2, Math.abs(v)) * (1 - smooth(0.8, 1, Math.abs(v))) * (1 - smooth(0.75, 1, u));
+          const vein = Math.max(mid, lat * 0.8);
+          const cup = -0.16 * w * v * v;                                  // bordes un poquito hacia abajo
+          const relief = -0.012 * scale * vein + 0.01 * scale * (1 - vein) * Math.sin(u * 30 + v * 5 + i);
+          const pt = cl[k].clone().lerp(cl[k + 1], fr).addScaledVector(sd, v * w).addScaledVector(nm[k], cup + relief);
+          const n = nm[k].clone().addScaledVector(sd, 0.5 * v * (w / (Wd * 0.5 + 1e-6))).normalize();
+          let col = mix(RED, RED_L, smooth(0.45, 1, u) * 0.35 + tone);
+          col = mix(col, RED_D, (1 - smooth(0.0, 0.18, u)) * 0.7);           // base más oscura
+          col = mix(col, RED_D, vein * 0.45);
+          if (Math.abs(v) > 0.93) col = mix(col, RED_L, 0.3);
+          setMat(0.55, 0.35 + 0.45 * (1 - vein) * Math.abs(Math.sin(u * 9 + v * 4 + i)));
+          push(pt, col, rnd(0.85, 1.1), n, 1);
+        }
+      }
+    }
+    // centro: racimo de ciatios (bolitas verdes con glándula amarilla)
+    setMat(0.3, 0.6);
+    const nc = Math.round(rnd(12, 16));
+    for (let c = 0; c < nc; c++) {
+      const ang = rnd(0, Math.PI * 2), rr = scale * 0.11 * Math.sqrt(R());
+      const cc = center.clone().addScaledVector(b1, Math.cos(ang) * rr).addScaledVector(b2, Math.sin(ang) * rr)
+        .addScaledVector(dir, scale * (0.07 - 4 * rr * rr / scale));
+      const rad = scale * rnd(0.024, 0.032);
+      for (let j = 0; j < N(110 * scale * 2); j++) {
+        const d = randDir();
+        const up = d.dot(dir);
+        let col = mix(CYA, [0.7, 0.1, 0.1], smooth(0.2, 0.9, -up) * 0.5);
+        col = mix(col, GLAND, smooth(0.55, 0.85, up) * (Math.abs(Math.sin(Math.atan2(d.dot(b2), d.dot(b1)) * 2.5)) > 0.6 ? 1 : 0.3));
+        push(cc.clone().addScaledVector(d, rad), col, 0.55, d, 0.4);
+      }
+    }
+  }
+
+  // ---------- Ramita de pino (agujas cortas en espiral, puntas apenas escarchadas) ----------
+  const NEEDLE_D = [0.07, 0.2, 0.11], NEEDLE_L = [0.2, 0.38, 0.22], TWIG = [0.36, 0.25, 0.16], FROST = [0.92, 0.95, 1.0];
+  function pine(base, dir, len, sub = 2) {
+    dir = dir.clone().normalize();
+    const [b1, b2] = basis(dir);
+    const bend = b1.clone().multiplyScalar(rnd(-0.15, 0.15)).addScaledVector(b2, rnd(-0.1, 0.1));
+    const at = (t) => base.clone().addScaledVector(dir, t * len).addScaledVector(bend, t * t * len);
+    setMat(0.1, 0.3);
+    for (let j = 0; j < N(len * 260); j++) push(at(R()).addScaledVector(randDir(), 0.006), TWIG, 0.45, randDir(), 0.5);
+    const needles = N(len * 950);
+    const tone = rnd(-0.05, 0.05);
+    for (let j = 0; j < needles; j++) {
+      const t = Math.pow(R(), 0.8);
+      const c = at(t);
+      const tang = at(Math.min(1, t + 0.02)).sub(at(Math.max(0, t - 0.02))).normalize();
+      const [n1, n2] = basis(tang);
+      const ang = rnd(0, Math.PI * 2);
+      const out = n1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(n2, Math.sin(ang));
+      const nd = out.multiplyScalar(0.8).addScaledVector(tang, 0.6).normalize();   // agujas hacia la punta
+      const nl = len * rnd(0.1, 0.15) * (1 - 0.45 * t);
+      const frosty = nd.y > 0.35 && R() < 0.3;
+      for (let k = 0; k < 4; k++) {
+        const u = (k + R() * 0.5) / 4;
+        let col = mix(NEEDLE_D, NEEDLE_L, 0.25 + 0.5 * u + tone + rnd(-0.05, 0.05));
+        if (frosty && u > 0.6) col = mix(col, FROST, 0.75);
+        setMat(0.25, 0.45);
+        push(c.clone().addScaledVector(nd, u * nl), col, 0.5, nd, 0.8);
+      }
+    }
+    // ramitas laterales más cortas
+    for (let k = 0; k < sub; k++) {
+      const t = rnd(0.3, 0.7);
+      const side = b1.clone().multiplyScalar(Math.cos(k * 3.1 + rnd(-0.5, 0.5))).addScaledVector(b2, Math.sin(k * 3.1));
+      pine(at(t), dir.clone().addScaledVector(side, 0.9), len * rnd(0.4, 0.55), 0);
+    }
+  }
+
+  // ---------- Bayas rojas (racimos de bolitas brillantes) ----------
+  const BERRY = [0.78, 0.04, 0.06], BERRY_D = [0.42, 0.02, 0.04];
+  function berries(center, count = 4) {
+    const stemBase = center.clone().add(V(rnd(-0.05, 0.05), -0.16, rnd(-0.05, 0.05)));
+    for (let b = 0; b < count; b++) {
+      const bc = center.clone().add(randDir().multiplyScalar(rnd(0.03, 0.07)));
+      const rad = rnd(0.028, 0.038);
+      stem(stemBase, bc, V(0, 0.02, 0), 0.004, 0.35, [0.3, 0.32, 0.16], 400, 0.2);
+      setMat(0.3, 1.0);
+      for (let j = 0; j < N(300); j++) {
+        const d = randDir();
+        let col = mix(BERRY, BERRY_D, smooth(-0.2, -0.9, d.dot(KEY_LIGHT)) * 0.6);
+        if (d.y > 0.93) col = [0.18, 0.08, 0.05];               // puntito del cáliz
+        push(bc.clone().addScaledVector(d, rad), col, 0.55, d, 0.6);
       }
     }
   }
@@ -344,13 +482,26 @@ export function buildBouquet({ density = 1, seed = 7 } = {}) {
   for (const f of flowers) {
     const base = f.p.clone().addScaledVector(f.d.clone().normalize(), -0.1);
     const c = stem(tie.clone().add(V(rnd(-0.08, 0.08), 0, rnd(-0.12, 0.0))), base, V(rnd(-0.1, 0.1), 0, -0.25));
-    lily(f.p, f.d, f.s * rnd(0.92, 1.06), f.b, f.o ?? rnd(0.8, 1.05));
+    poinsettia(f.p, f.d, f.s * rnd(0.92, 1.06), f.o ?? rnd(0.85, 1.05));
     stemLeaves(c, 4, 0.38, 0.86, 1.0);
   }
-  for (const b of buds) {
-    const c = stem(tie.clone().add(V(rnd(-0.08, 0.08), 0, rnd(-0.08, 0.08))), b.p, V(0, 0, 0));
-    bud(b.p, b.d, b.s);
-    stemLeaves(c, 2, 0.5, 0.85, 0.85);
+  const pines = [
+    { p: V(0, 2.95, -0.25), d: V(0, 1, 0.1), l: 1.0 },
+    { p: V(-0.7, 2.55, -0.2), d: V(-0.5, 1, 0.1), l: 0.95 },
+    { p: V(0.75, 2.6, -0.2), d: V(0.55, 1, 0.1), l: 0.95 },
+    { p: V(-1.05, 2.05, -0.1), d: V(-1, 0.5, 0.25), l: 0.85 },
+    { p: V(1.08, 2.1, -0.1), d: V(1, 0.55, 0.25), l: 0.85 },
+    { p: V(-0.35, 2.75, -0.3), d: V(-0.2, 1, -0.1), l: 0.8 },
+    { p: V(0.4, 2.8, -0.3), d: V(0.25, 1, -0.1), l: 0.8 },
+    { p: V(-0.9, 1.6, 0.35), d: V(-1, 0.15, 0.6), l: 0.7 },
+    { p: V(0.95, 1.65, 0.3), d: V(1, 0.2, 0.6), l: 0.7 },
+  ];
+  for (const pn of pines) {
+    stem(tie.clone().add(V(rnd(-0.08, 0.08), 0, rnd(-0.1, 0))), pn.p, V(0, 0, -0.15), 0.011, 0.55, STEM, 1600);
+    pine(pn.p, pn.d, pn.l * rnd(0.9, 1.1));
+  }
+  for (const c of [V(-0.5, 3.15, 0.0), V(0.55, 3.2, 0.0), V(-1.2, 2.35, 0.2), V(1.25, 2.4, 0.2), V(0.0, 1.55, 0.95), V(-0.75, 1.75, 0.75), V(0.8, 1.8, 0.7)]) {
+    berries(c, Math.round(rnd(3, 5)));
   }
   for (let k = 0; k < 14; k++) {
     const x = rnd(-0.22, 0.22), z = rnd(-0.22, 0.22);
@@ -363,9 +514,11 @@ export function buildBouquet({ density = 1, seed = 7 } = {}) {
     const d = V(Math.sin(a) * 1.0, rnd(0.9, 1.3), Math.cos(a) * 0.45 + 0.15);
     leaf(base, d, rnd(0.85, 1.05), rnd(0.13, 0.16), rnd(0.25, 0.45));
   }
-  for (let k = 0; k < 22; k++) {
+  for (let k = 0, tries = 0; k < 16 && tries < 400; tries++) {
     const a = rnd(0, Math.PI * 2), rr = rnd(0.35, 1.3);
-    babyBreath(V(Math.sin(a) * rr, rnd(1.6, 3.15), Math.cos(a) * rr * 0.8 + 0.1), rnd(0.16, 0.24));
+    const c = V(Math.sin(a) * rr, rnd(1.6, 3.15), Math.cos(a) * rr * 0.8 + 0.1);
+    if (flowers.some((f) => f.p.distanceTo(c) < f.s * 0.75)) continue;
+    babyBreath(c, rnd(0.14, 0.2)); k++;
   }
   ribbon();
   // polen flotando cerca de las flores

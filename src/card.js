@@ -12,14 +12,15 @@ export function createCard() {
           ${CONFIG.foto
             ? `<img src="${CONFIG.foto}" alt="" decoding="async">`
             : `<div class="photo-empty"><span>acá va la foto</span></div>`}
+          ${CONFIG.pieFoto ? `<figcaption>${escapeHTML(CONFIG.pieFoto)}</figcaption>` : ''}
         </figure>
       </div>
       <div class="card-page card-right">
         <div class="message" aria-live="polite"></div>
-        <svg class="doodle" viewBox="0 0 40 36" aria-hidden="true"><g class="flower">${[0, 60, 120, 180, 240, 300].map((a) => `<path transform="rotate(${a} 20 18)" d="M20 17 C 17.2 12, 17.6 6.5, 20 2.5 C 22.4 6.5, 22.8 12, 20 17 Z"/>`).join('')}<circle cx="20" cy="18" r="1.6"/></g></svg>
+        <svg class="doodle" viewBox="0 0 40 36" aria-hidden="true"><path pathLength="40" d="M20.00 3.00 L23.88 13.16 L34.74 13.71 L26.28 20.54 L29.11 31.04 L20.00 25.10 L10.89 31.04 L13.72 20.54 L5.26 13.71 L16.12 13.16 Z"/><circle cx="35" cy="6" r="1.3"/><circle cx="5.5" cy="29" r="1"/></svg>
         <div class="signature">${escapeHTML(CONFIG.firma)}</div>
       </div>
-      <div class="card-cover"><svg class="emboss" viewBox="0 0 40 36" aria-hidden="true"><g class="flower">${[0, 60, 120, 180, 240, 300].map((a) => `<path transform="rotate(${a} 20 18)" d="M20 17 C 17.2 12, 17.6 6.5, 20 2.5 C 22.4 6.5, 22.8 12, 20 17 Z"/>`).join('')}<circle cx="20" cy="18" r="1.6"/></g></svg></div>
+      <div class="card-cover"><svg class="emboss" viewBox="0 0 40 36" aria-hidden="true"><path d="M20.00 3.00 L23.88 13.16 L34.74 13.71 L26.28 20.54 L29.11 31.04 L20.00 25.10 L10.89 31.04 L13.72 20.54 L5.26 13.71 L16.12 13.16 Z"/></svg></div>
     </div>`;
   document.body.appendChild(el);
 
@@ -57,7 +58,7 @@ export function createCard() {
     let size = el.offsetWidth * 0.062;
     msg.style.fontSize = `${size}px`;
     const lines = [...msg.querySelectorAll('.line')];
-    const overflows = () => msg.scrollHeight > msg.clientHeight + 1 || lines.some((l) => l.scrollWidth > msg.clientWidth + 1);
+    const overflows = () => msg.scrollHeight > msg.clientHeight + 1 || lines.some((l) => l.offsetWidth > msg.clientWidth * 0.92);
     while (size > 9 && overflows()) { size -= 0.5; msg.style.fontSize = `${size}px`; }
   }
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(fitText);
@@ -75,6 +76,40 @@ export function createCard() {
     open() { el.classList.add('is-open'); },
     write() { el.classList.add('is-writing'); },
     reset() { el.classList.remove('is-open', 'is-writing'); el.style.opacity = '0'; },
+  };
+}
+
+// Frase final: se escribe letra por letra en dorado, con chispitas que titilan alrededor.
+export function createFinale() {
+  const el = document.createElement('div');
+  el.className = 'finale';
+  el.setAttribute('aria-live', 'polite');
+  const text = document.createElement('div');
+  text.className = 'finale-text';
+  let delay = 0;
+  for (const ch of CONFIG.final || '') {
+    const s = document.createElement('span');
+    s.textContent = ch;
+    if (ch === ' ') s.className = 'sp';
+    s.style.setProperty('--d', `${delay.toFixed(2)}s`);
+    delay += ch === ' ' ? 0.08 : 0.11;
+    text.appendChild(s);
+  }
+  el.appendChild(text);
+  for (let i = 0; i < 26; i++) {
+    const k = document.createElement('i');
+    const along = Math.random();
+    k.style.left = `${(4 + along * 92).toFixed(1)}%`;
+    k.style.top = `${(Math.random() * 120 - 10).toFixed(1)}%`;
+    k.style.setProperty('--d', `${(along * delay + Math.random() * 0.4).toFixed(2)}s`);
+    k.style.setProperty('--s', `${(3 + Math.random() * 4).toFixed(1)}px`);
+    k.style.setProperty('--t', `${(1.6 + Math.random() * 2.2).toFixed(2)}s`);
+    el.appendChild(k);
+  }
+  document.body.appendChild(el);
+  return {
+    play() { el.classList.add('is-playing'); },
+    reset() { el.classList.remove('is-playing'); },
   };
 }
 
